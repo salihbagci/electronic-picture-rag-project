@@ -26,7 +26,7 @@ def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print("Device:", device)
 
-    model = CLIPModel.from_pretrained(MODEL_ID, torch_dtype=torch.float16).to(device)
+    model = CLIPModel.from_pretrained(MODEL_ID, torch_dtype=torch.float16 if device == "cuda" else torch.float32).to(device)
     processor = CLIPProcessor.from_pretrained(MODEL_ID)
 
     def embed_image(img: Image.Image) -> np.ndarray:
@@ -36,6 +36,8 @@ def main():
         feats = feats / feats.norm(dim=-1, keepdim=True)
         return feats[0].detach().float().cpu().numpy().astype("float32")
 
+    if not DATA_DIR.is_dir():
+        raise RuntimeError(f"Create labeled image folders under {DATA_DIR}")
     all_imgs = list(iter_images(DATA_DIR))
     print("Total images:", len(all_imgs))
     if len(all_imgs) == 0:
@@ -53,6 +55,8 @@ def main():
         except Exception as e:
             print("Skip:", img_path, "err:", e)
 
+    if not embs:
+        raise RuntimeError("No valid images were embedded.")
     embs = np.stack(embs, axis=0)
     dim = embs.shape[1]
     print("Embeddings:", embs.shape)

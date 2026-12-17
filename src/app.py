@@ -18,7 +18,10 @@ print("✅ Device:", device)
 index = faiss.read_index(str(INDEX_DIR / "images.faiss"))
 items = json.load(open(INDEX_DIR / "items.json", "r", encoding="utf-8"))
 
-model = CLIPModel.from_pretrained(MODEL_ID, torch_dtype=torch.float16).to(device)
+if index.ntotal != len(items) or index.ntotal == 0:
+    raise RuntimeError("Index and metadata mismatch or empty index; rebuild with src/build_index.py.")
+
+model = CLIPModel.from_pretrained(MODEL_ID, torch_dtype=torch.float16 if device == "cuda" else torch.float32).to(device)
 processor = CLIPProcessor.from_pretrained(MODEL_ID)
 
 @torch.inference_mode()
@@ -62,6 +65,8 @@ def gradio_fn(image):
 
     lines = []
     lines.append(f"Decision: {label}")
+    if info['top'] is None:
+        return label, "No indexed neighbors found."
     lines.append(f"top_score={info['top']:.3f} | vote={info['vote']} | vote_count={info['vote_count']}/{TOPK}")
     lines.append("---- Top-k ----")
     for r in results[:TOPK]:
@@ -78,4 +83,4 @@ demo = gr.Interface(
 )
 
 if __name__ == "__main__":
-    demo.launch(share=True)
+    demo.launch(share=False)
